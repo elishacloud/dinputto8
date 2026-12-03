@@ -54,7 +54,7 @@ public:
 			return proxyHr;
 		}
 
-		WrapperClass* wrapper = new (std::nothrow) WrapperClass(proxyObject);
+		WrapperClass* wrapper = new (std::nothrow) WrapperClass(proxyObject, riid);
 		if (wrapper != nullptr)
 		{
 			hr = wrapper->QueryInterface(riid, ppvObject);

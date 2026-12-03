@@ -882,73 +882,98 @@ static auto m_IDirectInputDeviceX::FindByDITypeAndInstance(T& collection, DWORD 
 
 void m_IDirectInputDeviceX::InitializeEnumObjectData()
 {
-	DIDEVICEINSTANCEW didi{ sizeof(didi) };
-	if (SUCCEEDED(ProxyInterface->GetDeviceInfo(&didi)))
+	DWORD dwDevType;
+	WORD wUsagePage;
+	WORD wUsage;
+
+	if (DeviceIID == IID_IDirectInputDevice8W)
 	{
-		BOOL IsGamepad = FALSE;
-		DevType7 = ConvertDevTypeTo7(GET_DIDEVICE_TYPE(didi.dwDevType), didi.wUsagePage, didi.wUsage, didi.dwDevType & DIDEVTYPE_HID, IsGamepad);
-
-		// We only need to do this trickery for game controllers - keyboard/mice should be sorted fine
-		// If this is ever proven to be false, just add code here for other DIDEVTYPE_*
-		if (DevType7 == DIDEVTYPE_JOYSTICK)
+		DIDEVICEINSTANCEW didi{ sizeof(didi) };
+		if (FAILED(ProxyInterfaceW->GetDeviceInfo(&didi)))
 		{
-			// List based off the one in Wine, and restructured to match our use case better:
-			// https://gitlab.winehq.org/besentv/wine/-/blob/wine-1.5.29/dlls/dinput/data_formats.c#L82
-			// The important part is to keep instances of the same object type (axis, POV, button etc.) in order.
-			auto AddObject = [this](DWORD key, DWORD dwOfs)
-			{
-				EnumObjectDataLUT.try_emplace(key, ObjectOrderValue{ dwOfs, dwOfs });
-			};
+			Logging::Log() << __FUNCTION__ << " Warning: Failed to get GetDeviceInfo()!";
+			return;
+		}
+		dwDevType = didi.dwDevType;
+		wUsagePage = didi.wUsagePage;
+		wUsage = didi.wUsage;
+	}
+	else
+	{
+		DIDEVICEINSTANCEA didi{ sizeof(didi) };
+		if (FAILED(ProxyInterfaceA->GetDeviceInfo(&didi)))
+		{
+			Logging::Log() << __FUNCTION__ << " Warning: Failed to get GetDeviceInfo()!";
+			return;
+		}
+		dwDevType = didi.dwDevType;
+		wUsagePage = didi.wUsagePage;
+		wUsage = didi.wUsage;
+	}
 
-			// Axes
-			{
-				DWORD dwAxisInstanceNo = 0;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_X); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_Y); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_Z); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_RX); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_RY); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_RZ); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_SLIDER(0)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_SLIDER(1)); dwAxisInstanceNo++;
+	BOOL IsGamepad = FALSE;
+	DevType7 = ConvertDevTypeTo7(GET_DIDEVICE_TYPE(dwDevType), wUsagePage, wUsage, dwDevType & DIDEVTYPE_HID, IsGamepad);
 
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVX)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVY)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVZ)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVRx)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVRy)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVRz)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglVSlider[0])); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglVSlider[1])); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lAX)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lAY)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lAZ)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lARx)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lARy)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lARz)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglASlider[0])); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglASlider[1])); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFX)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFY)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFZ)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFRx)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFRy)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFRz)); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglFSlider[0])); dwAxisInstanceNo++;
-				AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglFSlider[1])); dwAxisInstanceNo++;
-			}
+	// We only need to do this trickery for game controllers - keyboard/mice should be sorted fine
+	// If this is ever proven to be false, just add code here for other DIDEVTYPE_*
+	if (DevType7 == DIDEVTYPE_JOYSTICK)
+	{
+		// List based off the one in Wine, and restructured to match our use case better:
+		// https://gitlab.winehq.org/besentv/wine/-/blob/wine-1.5.29/dlls/dinput/data_formats.c#L82
+		// The important part is to keep instances of the same object type (axis, POV, button etc.) in order.
+		auto AddObject = [this](DWORD key, DWORD dwOfs)
+		{
+			EnumObjectDataLUT.try_emplace(key, ObjectOrderValue{ dwOfs, dwOfs });
+		};
 
-			// POV
-			for (DWORD dwPovNo = 0; dwPovNo < 4; ++dwPovNo)
-			{
-				AddObject(DIDFT_POV | DIDFT_MAKEINSTANCE(dwPovNo), DIJOFS_POV(dwPovNo));
-			}
+		// Axes
+		{
+			DWORD dwAxisInstanceNo = 0;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_X); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_Y); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_Z); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_RX); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_RY); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_RZ); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_SLIDER(0)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), DIJOFS_SLIDER(1)); dwAxisInstanceNo++;
 
-			// Buttons
-			for (DWORD dwButtonNo = 0; dwButtonNo < 128; ++dwButtonNo)
-			{
-				AddObject(DIDFT_BUTTON | DIDFT_MAKEINSTANCE(dwButtonNo), DIJOFS_BUTTON(dwButtonNo));
-			}
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVX)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVY)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVZ)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVRx)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVRy)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lVRz)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglVSlider[0])); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglVSlider[1])); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lAX)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lAY)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lAZ)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lARx)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lARy)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lARz)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglASlider[0])); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglASlider[1])); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFX)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFY)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFZ)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFRx)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFRy)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, lFRz)); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglFSlider[0])); dwAxisInstanceNo++;
+			AddObject(DIDFT_AXIS | DIDFT_MAKEINSTANCE(dwAxisInstanceNo), FIELD_OFFSET(DIJOYSTATE2, rglFSlider[1])); dwAxisInstanceNo++;
+		}
+
+		// POV
+		for (DWORD dwPovNo = 0; dwPovNo < 4; ++dwPovNo)
+		{
+			AddObject(DIDFT_POV | DIDFT_MAKEINSTANCE(dwPovNo), DIJOFS_POV(dwPovNo));
+		}
+
+		// Buttons
+		for (DWORD dwButtonNo = 0; dwButtonNo < 128; ++dwButtonNo)
+		{
+			AddObject(DIDFT_BUTTON | DIDFT_MAKEINSTANCE(dwButtonNo), DIJOFS_BUTTON(dwButtonNo));
 		}
 	}
 }

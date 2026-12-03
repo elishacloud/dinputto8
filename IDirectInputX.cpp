@@ -257,12 +257,14 @@ HRESULT m_IDirectInputX::CreateDeviceEx(REFGUID rguid, REFIID riid, LPVOID *ppvO
 		return E_POINTER;
 	}
 
-	IDirectInputDevice8W* ProxyDevice;
-	HRESULT hr = ProxyInterface->CreateDevice(rguid, &ProxyDevice, nullptr);
+	typename m_IDirectInputDeviceX::proxy_type* ProxyDevice = nullptr;
+	HRESULT hr = m_IDirectInputDeviceX::GetCompatibleIID(riid) == IID_IDirectInputDevice8W
+		? ProxyInterfaceW->CreateDevice(rguid, reinterpret_cast<LPDIRECTINPUTDEVICE8W*>(&ProxyDevice), nullptr)
+		: ProxyInterfaceA->CreateDevice(rguid, reinterpret_cast<LPDIRECTINPUTDEVICE8A*>(&ProxyDevice), nullptr);
 
 	if (SUCCEEDED(hr))
 	{
-		m_IDirectInputDeviceX *DIDevice = new m_IDirectInputDeviceX(ProxyDevice);
+		m_IDirectInputDeviceX *DIDevice = new m_IDirectInputDeviceX(ProxyDevice, riid);
 		DIDevice->SetVersion(diVersion);
 
 		bool isMouse = false;

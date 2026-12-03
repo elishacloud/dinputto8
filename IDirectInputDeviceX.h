@@ -3,7 +3,7 @@
 #include <map>
 #include <vector>
 
-class m_IDirectInputDeviceX final : public IDirectInputDevice7W, public IDirectInputDevice7A,
+class m_IDirectInputDeviceX final : public IDirectInputDevice7A, public IDirectInputDevice7W,
 		AddressLookupTableDinputObject<m_IDirectInputDeviceX>, ModuleObjectCount::CountedObject
 {
 public:
@@ -11,26 +11,29 @@ public:
 	static inline const CLSID wrapper_clsid = CLSID_DirectInputDevice;
 
 	static inline const CLSID proxy_clsid = CLSID_DirectInputDevice8;
-	static inline const IID proxy_iid = IID_IDirectInputDevice8W;
-	using proxy_type = IDirectInputDevice8W;
+	using proxy_type = IDirectInputDevice8A;
 
 	static inline REFIID GetCompatibleIID(REFIID riid)
 	{
 		return
-			riid == IID_IDirectInputDeviceA || riid == IID_IDirectInputDeviceW ||
-			riid == IID_IDirectInputDevice2A || riid == IID_IDirectInputDevice2W ||
-			riid == IID_IDirectInputDevice7A || riid == IID_IDirectInputDevice7W
-			? proxy_iid : riid;
+			riid == IID_IDirectInputDeviceW || riid == IID_IDirectInputDevice2W || riid == IID_IDirectInputDevice7W
+			? IID_IDirectInputDevice8W
+			: riid == IID_IDirectInputDeviceA || riid == IID_IDirectInputDevice2A || riid == IID_IDirectInputDevice7A || riid == IID_IUnknown
+			? IID_IDirectInputDevice8A
+			: riid;
 	}
 
 private:
-	proxy_type *ProxyInterface;
-	IDirectInputDevice8A *ProxyInterfaceA; // Non-owning alias
+	proxy_type* ProxyInterface;
+	IDirectInputDevice8A* ProxyInterfaceA; // Non-owning alias
+	IDirectInputDevice8W* ProxyInterfaceW; // Non-owning alias
 
 	ULONG RefCount = 1;
 
 	// Requested DirectInput version - used to alter behaviour by requested version
 	DWORD diVersion = 0;
+
+	const GUID DeviceIID;
 
 	// For SetCooperativeLevel
 	bool IsMouse = false;
@@ -133,13 +136,19 @@ private:
 	inline HRESULT WriteEffectToFileX(T* ProxyInterfaceT, V lpszFileName, DWORD dwEntries, LPDIFILEEFFECT rgDiFileEft, DWORD dwFlags);
 
 public:
-	m_IDirectInputDeviceX(proxy_type *aOriginal)
+	m_IDirectInputDeviceX(proxy_type *aOriginal, REFIID riid)
 		: AddressLookupTableDinputObject(aOriginal)
-		, ProxyInterface(aOriginal)
+		, ProxyInterface(aOriginal), DeviceIID(GetCompatibleIID(riid))
 	{
-		LOG_LIMIT(3, "Creating interface " << __FUNCTION__ << " (" << this << ")");
+		LOG_LIMIT(3, "Creating interface " << __FUNCTION__ << " (" << this << ") " << DeviceIID);
 
 		ProxyInterface->QueryInterface(IID_IDirectInputDevice8A, reinterpret_cast<LPVOID*>(&ProxyInterfaceA));
+		ProxyInterface->QueryInterface(IID_IDirectInputDevice8W, reinterpret_cast<LPVOID*>(&ProxyInterfaceW));
+
+		if ((uintptr_t)ProxyInterfaceA != (uintptr_t)ProxyInterfaceW)
+		{
+			Logging::Log() << __FUNCTION__ << " Warning: ProxyInterfaceA and ProxyInterfaceW don't match: " << ProxyInterfaceA << " " << ProxyInterfaceW;
+		}
 
 		// Initialize Critical Section
 		InitializeCriticalSection(&dics);
@@ -154,6 +163,7 @@ public:
 		DeleteCriticalSection(&dics);
 
 		ProxyInterfaceA->Release();
+		ProxyInterfaceW->Release();
 		ProxyInterface->Release();
 	}
 
@@ -170,7 +180,7 @@ public:
 	}
 	IFACEMETHOD(EnumObjects)(THIS_ LPDIENUMDEVICEOBJECTSCALLBACKW lpCallback, LPVOID pvRef, DWORD dwFlags) override
 	{
-		return EnumObjectsX<IDirectInputDevice8W, LPDIENUMDEVICEOBJECTSCALLBACKW, DIDEVICEOBJECTINSTANCEW, DIDEVICEOBJECTINSTANCE_DX3W>(ProxyInterface, lpCallback, pvRef, dwFlags);
+		return EnumObjectsX<IDirectInputDevice8W, LPDIENUMDEVICEOBJECTSCALLBACKW, DIDEVICEOBJECTINSTANCEW, DIDEVICEOBJECTINSTANCE_DX3W>(ProxyInterfaceW, lpCallback, pvRef, dwFlags);
 	}
 	IFACEMETHOD(GetProperty)(THIS_ REFGUID, LPDIPROPHEADER) override;
 	IFACEMETHOD(SetProperty)(THIS_ REFGUID, LPCDIPROPHEADER) override;
@@ -187,7 +197,7 @@ public:
 	}
 	IFACEMETHOD(GetObjectInfo)(THIS_ LPDIDEVICEOBJECTINSTANCEW pdidoi, DWORD dwObj, DWORD dwHow) override
 	{
-		return GetObjectInfoX<IDirectInputDevice8W, LPDIDEVICEOBJECTINSTANCEW>(ProxyInterface, pdidoi, dwObj, dwHow);
+		return GetObjectInfoX<IDirectInputDevice8W, LPDIDEVICEOBJECTINSTANCEW>(ProxyInterfaceW, pdidoi, dwObj, dwHow);
 	}
 	IFACEMETHOD(GetDeviceInfo)(THIS_ LPDIDEVICEINSTANCEA pdidi) override
 	{
@@ -195,7 +205,7 @@ public:
 	}
 	IFACEMETHOD(GetDeviceInfo)(THIS_ LPDIDEVICEINSTANCEW pdidi) override
 	{
-		return GetDeviceInfoX<IDirectInputDevice8W, LPDIDEVICEINSTANCEW>(ProxyInterface, pdidi);
+		return GetDeviceInfoX<IDirectInputDevice8W, LPDIDEVICEINSTANCEW>(ProxyInterfaceW, pdidi);
 	}
 	IFACEMETHOD(RunControlPanel)(THIS_ HWND, DWORD) override;
 	IFACEMETHOD(Initialize)(THIS_ HINSTANCE, DWORD, REFGUID) override;
@@ -208,7 +218,7 @@ public:
 	}
 	IFACEMETHOD(EnumEffects)(THIS_ LPDIENUMEFFECTSCALLBACKW lpCallback, LPVOID pvRef, DWORD dwEffType) override
 	{
-		return EnumEffectsX<IDirectInputDevice8W, LPDIENUMEFFECTSCALLBACKW>(ProxyInterface, lpCallback, pvRef, dwEffType);
+		return EnumEffectsX<IDirectInputDevice8W, LPDIENUMEFFECTSCALLBACKW>(ProxyInterfaceW, lpCallback, pvRef, dwEffType);
 	}
 	IFACEMETHOD(GetEffectInfo)(THIS_ LPDIEFFECTINFOA pdei, REFGUID rguid) override
 	{
@@ -216,7 +226,7 @@ public:
 	}
 	IFACEMETHOD(GetEffectInfo)(THIS_ LPDIEFFECTINFOW pdei, REFGUID rguid) override
 	{
-		return GetEffectInfoX<IDirectInputDevice8W, LPDIEFFECTINFOW>(ProxyInterface, pdei, rguid);
+		return GetEffectInfoX<IDirectInputDevice8W, LPDIEFFECTINFOW>(ProxyInterfaceW, pdei, rguid);
 	}
 	IFACEMETHOD(GetForceFeedbackState)(THIS_ LPDWORD) override;
 	IFACEMETHOD(SendForceFeedbackCommand)(THIS_ DWORD) override;
@@ -232,7 +242,7 @@ public:
 	}
 	IFACEMETHOD(EnumEffectsInFile)(THIS_ LPCWSTR lpszFileName, LPDIENUMEFFECTSINFILECALLBACK pec, LPVOID pvRef, DWORD dwFlags) override
 	{
-		return EnumEffectsInFileX<IDirectInputDevice8W, LPCWSTR>(ProxyInterface, lpszFileName, pec, pvRef, dwFlags);
+		return EnumEffectsInFileX<IDirectInputDevice8W, LPCWSTR>(ProxyInterfaceW, lpszFileName, pec, pvRef, dwFlags);
 	}
 	IFACEMETHOD(WriteEffectToFile)(THIS_ LPCSTR lpszFileName, DWORD dwEntries, LPDIFILEEFFECT rgDiFileEft, DWORD dwFlags) override
 	{
@@ -240,7 +250,7 @@ public:
 	}
 	IFACEMETHOD(WriteEffectToFile)(THIS_ LPCWSTR lpszFileName, DWORD dwEntries, LPDIFILEEFFECT rgDiFileEft, DWORD dwFlags) override
 	{
-		return WriteEffectToFileX<IDirectInputDevice8W, LPCWSTR>(ProxyInterface, lpszFileName, dwEntries, rgDiFileEft, dwFlags);
+		return WriteEffectToFileX<IDirectInputDevice8W, LPCWSTR>(ProxyInterfaceW, lpszFileName, dwEntries, rgDiFileEft, dwFlags);
 	}
 
 	// Helper functions

@@ -31,7 +31,7 @@ DllGetClassObjectProc m_pDllGetClassObject = nullptr;
 
 HRESULT WINAPI DirectInputCreateEx(HINSTANCE hinst, DWORD dwVersion, REFIID riid, LPVOID * lplpDD, LPUNKNOWN pUnkOuter);
 
-void InitDinput8()
+static void InitDinput8()
 {
 	// Check if already initialized
 	if (InitFlag)
@@ -107,12 +107,12 @@ HRESULT WINAPI DirectInputCreateEx(HINSTANCE hinst, DWORD dwVersion, REFIID riid
 	HRESULT hr = hresValidInstanceAndVersion(hinst, dwVersion);
 	if (SUCCEEDED(hr))
 	{
-		typename m_IDirectInputX::proxy_type* Proxy;
-		hr = m_pDirectInput8Create(hinst, 0x0800, m_IDirectInputX::proxy_iid, reinterpret_cast<LPVOID*>(&Proxy), nullptr);
+		typename m_IDirectInputX::proxy_type* Proxy = nullptr;
+		hr = m_pDirectInput8Create(hinst, 0x0800, m_IDirectInputX::GetCompatibleIID(riid), reinterpret_cast<LPVOID*>(&Proxy), nullptr);
 
 		if (SUCCEEDED(hr))
 		{
-			m_IDirectInputX *Interface = new m_IDirectInputX(Proxy);
+			m_IDirectInputX *Interface = new m_IDirectInputX(Proxy, riid);
 			Interface->SetVersion(dwVersion);
 
 			hr = Interface->QueryInterface(riid, lplpDD);

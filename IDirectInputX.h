@@ -1,32 +1,35 @@
 #pragma once
 
-class m_IDirectInputX final : public IDirectInput7W, public IDirectInput7A, AddressLookupTableDinputObject<m_IDirectInputX>, ModuleObjectCount::CountedObject
+class m_IDirectInputX final : public IDirectInput7A, public IDirectInput7W, AddressLookupTableDinputObject<m_IDirectInputX>, ModuleObjectCount::CountedObject
 {
 public:
 	// Factory traits
 	static inline const CLSID wrapper_clsid = CLSID_DirectInput;
 
 	static inline const CLSID proxy_clsid = CLSID_DirectInput8;
-	static inline const IID proxy_iid = IID_IDirectInput8W;
-	using proxy_type = IDirectInput8W;
+	using proxy_type = IDirectInput8A;
 
 	static inline REFIID GetCompatibleIID(REFIID riid)
 	{
 		return
-			riid == IID_IDirectInputA || riid == IID_IDirectInputW ||
-			riid == IID_IDirectInput2A || riid == IID_IDirectInput2W ||
-			riid == IID_IDirectInput7A || riid == IID_IDirectInput7W
-			? proxy_iid : riid;
+			riid == IID_IDirectInputW || riid == IID_IDirectInput2W || riid == IID_IDirectInput7W
+			? IID_IDirectInput8W
+			: riid == IID_IDirectInputA || riid == IID_IDirectInput2A || riid == IID_IDirectInput7A || riid == IID_IUnknown
+			? IID_IDirectInput8A
+			: riid;
 	}
 
 private:
-	proxy_type *ProxyInterface;
-	IDirectInput8A *ProxyInterfaceA; // Non-owning alias
+	proxy_type* ProxyInterface;
+	IDirectInput8A* ProxyInterfaceA; // Non-owning alias
+	IDirectInput8W* ProxyInterfaceW; // Non-owning alias
 
 	ULONG RefCount = 1;
 
 	// Requested DirectInput version - used to alter behaviour by requested version
 	DWORD diVersion = 0;
+
+	const GUID DeviceIID;
 
 	template <class T, class V, class D, class D_Old>
 	inline HRESULT EnumDevicesX(T* ProxyInterfaceT, DWORD, V, LPVOID, DWORD);
@@ -35,19 +38,26 @@ private:
 	inline HRESULT FindDeviceX(T* ProxyInterfaceT, REFGUID rguidClass, V ptszName, LPGUID pguidInstance);
 
 public:
-	m_IDirectInputX(proxy_type *aOriginal)
+	m_IDirectInputX(proxy_type *aOriginal, REFIID riid)
 		: AddressLookupTableDinputObject(aOriginal)
-		, ProxyInterface(aOriginal)
+		, ProxyInterface(aOriginal), DeviceIID(GetCompatibleIID(riid))
 	{
-		LOG_LIMIT(3, "Creating interface " << __FUNCTION__ << " (" << this << ")");
+		LOG_LIMIT(3, "Creating interface " << __FUNCTION__ << " (" << this << ") " << DeviceIID);
 
 		ProxyInterface->QueryInterface(IID_IDirectInput8A, reinterpret_cast<LPVOID*>(&ProxyInterfaceA));
+		ProxyInterface->QueryInterface(IID_IDirectInput8W, reinterpret_cast<LPVOID*>(&ProxyInterfaceW));
+
+		if ((uintptr_t)ProxyInterfaceA != (uintptr_t)ProxyInterfaceW)
+		{
+			Logging::Log() << __FUNCTION__ << " Warning: ProxyInterfaceA and ProxyInterfaceW don't match: " <<  ProxyInterfaceA << " " << ProxyInterfaceW;
+		}
 	}
 	~m_IDirectInputX()
 	{
 		LOG_LIMIT(3, __FUNCTION__ << " (" << this << ")" << " deleting interface!");
 
 		ProxyInterfaceA->Release();
+		ProxyInterfaceW->Release();
 		ProxyInterface->Release();
 	}
 
@@ -72,7 +82,7 @@ public:
 	}
 	IFACEMETHOD(EnumDevices)(THIS_ DWORD dwDevType, LPDIENUMDEVICESCALLBACKW lpCallback, LPVOID pvRef, DWORD dwFlags) override
 	{
-		return EnumDevicesX<IDirectInput8W, LPDIENUMDEVICESCALLBACKW, DIDEVICEINSTANCEW, DIDEVICEINSTANCE_DX3W>(ProxyInterface, dwDevType, lpCallback, pvRef, dwFlags);
+		return EnumDevicesX<IDirectInput8W, LPDIENUMDEVICESCALLBACKW, DIDEVICEINSTANCEW, DIDEVICEINSTANCE_DX3W>(ProxyInterfaceW, dwDevType, lpCallback, pvRef, dwFlags);
 	}
 	IFACEMETHOD(GetDeviceStatus)(THIS_ REFGUID) override;
 	IFACEMETHOD(RunControlPanel)(THIS_ HWND, DWORD) override;
@@ -85,7 +95,7 @@ public:
 	}
 	IFACEMETHOD(FindDevice)(THIS_ REFGUID rguidClass, LPCWSTR ptszName, LPGUID pguidInstance) override
 	{
-		return FindDeviceX<IDirectInput8W, LPCWSTR>(ProxyInterface, rguidClass, ptszName, pguidInstance);
+		return FindDeviceX<IDirectInput8W, LPCWSTR>(ProxyInterfaceW, rguidClass, ptszName, pguidInstance);
 	}
 
 	/*** IDirectInput7 methods ***/
