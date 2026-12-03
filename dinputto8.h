@@ -24,6 +24,7 @@ typedef HRESULT(WINAPI *DllUnregisterServerProc)();
 namespace dinputto8
 {
 	HRESULT hresValidInstanceAndVersion(HINSTANCE& hinst, DWORD dwVersion);
+	bool IsSameComObject(IUnknown* pInterfaceA, IUnknown* pInterfaceW);
 }
 
 extern AddressLookupTableDinput ProxyAddressLookupTable;

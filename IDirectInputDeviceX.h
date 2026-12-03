@@ -145,9 +145,9 @@ public:
 		ProxyInterface->QueryInterface(IID_IDirectInputDevice8A, reinterpret_cast<LPVOID*>(&ProxyInterfaceA));
 		ProxyInterface->QueryInterface(IID_IDirectInputDevice8W, reinterpret_cast<LPVOID*>(&ProxyInterfaceW));
 
-		if ((uintptr_t)ProxyInterfaceA != (uintptr_t)ProxyInterfaceW)
+		if (IsSameComObject(ProxyInterfaceA, ProxyInterfaceW))
 		{
-			Logging::Log() << __FUNCTION__ << " Warning: ProxyInterfaceA and ProxyInterfaceW don't match: " << ProxyInterfaceA << " " << ProxyInterfaceW;
+			Logging::Log() << __FUNCTION__ << " Warning: ProxyInterfaceA and ProxyInterfaceW identities don't match: " << ProxyInterfaceA << " " << ProxyInterfaceW;
 		}
 
 		// Initialize Critical Section

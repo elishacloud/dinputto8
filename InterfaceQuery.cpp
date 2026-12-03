@@ -52,3 +52,31 @@ HRESULT dinputto8::hresValidInstanceAndVersion(HINSTANCE& hinst, DWORD dwVersion
 	}
 	return dwVersion < 0x700 ? DIERR_BETADIRECTINPUTVERSION : DIERR_OLDDIRECTINPUTVERSION;
 }
+
+bool dinputto8::IsSameComObject(IUnknown* pInterfaceA, IUnknown* pInterfaceW)
+{
+	if (!pInterfaceA || !pInterfaceW)
+	{
+		return false;
+	}
+
+	IUnknown* pUnknownA = nullptr;
+	IUnknown* pUnknownW = nullptr;
+
+	HRESULT hrA = pInterfaceA->QueryInterface(IID_IUnknown, (void**)&pUnknownA);
+	HRESULT hrW = pInterfaceW->QueryInterface(IID_IUnknown, (void**)&pUnknownW);
+
+	bool bSameObject = SUCCEEDED(hrA) && SUCCEEDED(hrW) && (pUnknownA == pUnknownW);
+
+	if (pUnknownA)
+	{
+		pUnknownA->Release();
+	}
+
+	if (pUnknownW)
+	{
+		pUnknownW->Release();
+	}
+
+	return bSameObject;
+}
