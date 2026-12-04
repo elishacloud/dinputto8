@@ -63,20 +63,16 @@ bool dinputto8::IsSameComObject(IUnknown* pInterfaceA, IUnknown* pInterfaceW)
 	IUnknown* pUnknownA = nullptr;
 	IUnknown* pUnknownW = nullptr;
 
-	HRESULT hrA = pInterfaceA->QueryInterface(IID_IUnknown, (void**)&pUnknownA);
-	HRESULT hrW = pInterfaceW->QueryInterface(IID_IUnknown, (void**)&pUnknownW);
+	bool bSameObject = false;
 
-	bool bSameObject = SUCCEEDED(hrA) && SUCCEEDED(hrW) && (pUnknownA == pUnknownW);
-
-	if (pUnknownA)
+	if (SUCCEEDED(pInterfaceA->QueryInterface(IID_IUnknown, (void**)&pUnknownA)) &&
+		SUCCEEDED(pInterfaceW->QueryInterface(IID_IUnknown, (void**)&pUnknownW)))
 	{
-		pUnknownA->Release();
+		bSameObject = (pUnknownA == pUnknownW);
 	}
 
-	if (pUnknownW)
-	{
-		pUnknownW->Release();
-	}
+	if (pUnknownA) pUnknownA->Release();
+	if (pUnknownW) pUnknownW->Release();
 
 	return bSameObject;
 }
