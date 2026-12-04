@@ -25,8 +25,8 @@ public:
 
 private:
 	proxy_type* ProxyInterface;
-	IDirectInputDevice8A* ProxyInterfaceA; // Non-owning alias
-	IDirectInputDevice8W* ProxyInterfaceW; // Non-owning alias
+	IDirectInputDevice8A* ProxyInterfaceA = nullptr; // Non-owning alias
+	IDirectInputDevice8W* ProxyInterfaceW = nullptr; // Non-owning alias
 
 	ULONG RefCount = 1;
 
